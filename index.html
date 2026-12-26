@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Tout doux</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Tout doux">
+<meta name="theme-color" content="#eaf5fd">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{color-scheme:light;--bleu:#eaf5fd;--ciel:#bfe0f5;--rose:#fbdce6;--fraise:#e993ae;--encre:#43536b}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+body{background:var(--bleu);color:var(--encre);font:17px/1.35 ui-rounded,-apple-system,"Nunito",sans-serif;
+ padding:calc(env(safe-area-inset-top) + 20px) 16px calc(env(safe-area-inset-bottom) + 110px);max-width:560px;margin:auto}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
+h1{font-size:32px}
+h2{font-size:22px;margin:48px 0 8px;scroll-margin-top:60px}
+h3{font-size:15px;margin:18px 4px 8px;opacity:.75}
+ul{list-style:none;padding:0}
+li{display:flex;align-items:center;background:#fff;border-radius:18px;margin-bottom:8px;min-height:56px}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+.coche{width:52px;align-self:stretch;flex:none;display:grid;place-items:center}
+.coche i{width:24px;height:24px;border-radius:9px;border:2.5px solid var(--fraise);display:grid;place-items:center;font-style:normal;color:#fff;font-weight:700}
+.fait .coche i{background:var(--fraise)}
+.texte{flex:1;text-align:left;padding:12px 4px;overflow-wrap:anywhere}
+.poignee{width:48px;align-self:stretch;flex:none;touch-action:none;user-select:none;-webkit-user-select:none;color:#9cc4de;font-size:22px}
+li.glisse{background:var(--rose);box-shadow:0 8px 20px #43536b33}
+li.part{opacity:0;transform:translateX(30px);transition:.35s .2s}
+#histo .texte{opacity:.65;padding-left:16px}
+.vide{text-align:center;padding:28px;opacity:.7}
+.pilule{background:#fff;border-radius:99px;padding:8px 14px;font-size:15px}
+#plus{position:fixed;right:20px;bottom:calc(env(safe-area-inset-bottom) + 20px);width:64px;height:64px;border-radius:24px;background:var(--fraise);color:#fff;font-size:36px;box-shadow:0 8px 20px #e993ae66}
+#annule{position:fixed;left:16px;bottom:calc(env(safe-area-inset-bottom) + 30px);background:var(--encre);color:#fff;border-radius:99px;padding:12px 18px}
+[hidden]{display:none!important}
+dialog{border:0;border-radius:24px;padding:18px;width:min(92vw,420px);color:var(--encre);margin:12vh auto auto}
+dialog::backdrop{background:#43536b55}
+textarea{width:100%;font:inherit;color:inherit;border:2px solid var(--ciel);border-radius:14px;padding:12px;resize:none}
+.actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:12px}
+.actions button{border-radius:99px;padding:10px 16px;background:var(--bleu)}
+.actions .ok{background:var(--ciel);font-weight:700}
+.actions .suppr{background:var(--rose);margin-right:auto}
+</style>
+</head>
+<body>
+<header><h1>Tout doux</h1><button class="pilule" id="vers">Terminées ↓</button></header>
+<ul id="liste"></ul>
+<p class="vide" id="vide">Rien à faire pour l’instant. Touche « + » pour noter une tâche.</p>
+<h2 id="titre">Terminées</h2>
+<div id="histo"></div>
+<button id="plus" aria-label="Nouvelle tâche">+</button>
+<button id="annule" hidden>Annuler</button>
+<dialog id="boite">
+ <textarea id="champ" rows="3" maxlength="120" placeholder="Ma tâche…" enterkeyhint="done"></textarea>
+ <div class="actions">
+  <button class="suppr" id="suppr">Supprimer</button>
+  <button id="remet">Remettre à faire</button>
+  <button id="ferme">Fermer</button>
+  <button class="ok" id="ok">Enregistrer</button>
+ </div>
+</dialog>
+<script>
+const CLE='toutdoux-v1', $=id=>document.getElementById(id);
+let taches=[], courante=null, dernier=null, minuteur;
+try{taches=JSON.parse(localStorage.getItem(CLE))||[]}catch(e){alert('Impossible de lire tes tâches. Ferme l’app et rouvre-la.');throw e}
+navigator.storage?.persist?.();
+const sauve=()=>{try{localStorage.setItem(CLE,JSON.stringify(taches))}catch(e){alert('La tâche n’a pas pu être enregistrée.')}};
+
+function ligne(t){
+ const li=document.createElement('li'); li.dataset.id=t.id; if(t.fin)li.className='fait';
+ li.innerHTML='<button class="coche"><i></i></button><button class="texte"></button>';
+ const [c,x]=li.children;
+ x.textContent=t.texte; x.onclick=()=>ouvre(t);
+ if(t.fin){c.remove();return li}
+ c.setAttribute('aria-label','Terminer');
+ c.onclick=()=>{
+  if(li.classList.contains('part'))return;
+  li.classList.add('fait','part'); c.firstChild.textContent='✓';
+  t.fin=Date.now(); sauve(); dernier=t;
+  setTimeout(affiche,600);
+  $('annule').hidden=false; clearTimeout(minuteur);
+  minuteur=setTimeout(()=>$('annule').hidden=true,5000);
+ };
+ const p=document.createElement('button'); p.className='poignee'; p.textContent='≡'; p.setAttribute('aria-label','Déplacer');
+ p.onpointerdown=e=>glisser(e,li,p); li.append(p);
+ return li;
+}
+
+function affiche(){
+ const ouvertes=taches.filter(t=>!t.fin);
+ $('liste').replaceChildren(...ouvertes.map(ligne)); $('vide').hidden=!!ouvertes.length;
+ $('histo').replaceChildren(); let jour, ul;
+ taches.filter(t=>t.fin).sort((a,b)=>b.fin-a.fin).forEach(t=>{
+  let j=new Date(t.fin).toLocaleDateString('fr-FR',{weekday:'long'});
+  j=j[0].toUpperCase()+j.slice(1)+' '+new Date(t.fin).toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit',year:'numeric'});
+  if(j!==jour){jour=j;const h=document.createElement('h3');h.textContent=j;ul=document.createElement('ul');$('histo').append(h,ul)}
+  ul.append(ligne(t));
+ });
+ if(!ul)$('histo').innerHTML='<p class="vide">Tes tâches terminées apparaîtront ici.</p>';
+}
+
+function glisser(e,li,p){
+ e.preventDefault(); p.setPointerCapture(e.pointerId); li.classList.add('glisse');
+ const liste=$('liste');
+ p.onpointermove=m=>{
+  if(m.clientY<70)scrollBy(0,-10); else if(m.clientY>innerHeight-70)scrollBy(0,10);
+  const apres=[...liste.children].find(o=>{if(o===li)return false;const r=o.getBoundingClientRect();return m.clientY<r.top+r.height/2});
+  if((apres||null)!==li.nextElementSibling){
+   // on déplace les voisines, pour ne pas perdre le doigt sur la poignée
+   const autres=[...liste.children].filter(o=>o!==li), i=apres?autres.indexOf(apres):autres.length;
+   autres.slice(0,i).forEach(o=>liste.insertBefore(o,li));
+   autres.slice(i).reverse().forEach(o=>li.after(o));
+  }
+ };
+ p.onpointerup=p.onpointercancel=()=>{
+  p.onpointermove=null; li.classList.remove('glisse');
+  const ordre=[...liste.children].map(o=>o.dataset.id);
+  taches.sort((a,b)=>ordre.indexOf(a.id)-ordre.indexOf(b.id)); sauve();
+ };
+}
+
+function ouvre(t){
+ courante=t; $('champ').value=t?t.texte:'';
+ $('suppr').hidden=!t; $('suppr').textContent='Supprimer'; $('remet').hidden=!t?.fin;
+ $('boite').showModal(); $('champ').focus();
+}
+function valide(){
+ const texte=$('champ').value.trim(); if(!texte)return;
+ if(courante)courante.texte=texte; else taches.push({id:Date.now().toString(36),texte,cree:Date.now(),fin:null});
+ sauve(); $('boite').close(); affiche();
+}
+$('plus').onclick=()=>ouvre(null);
+$('ok').onclick=valide;
+$('champ').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();valide()}};
+$('ferme').onclick=()=>$('boite').close();
+$('suppr').onclick=()=>{
+ if($('suppr').textContent==='Supprimer'){$('suppr').textContent='Confirmer la suppression';return}
+ taches=taches.filter(t=>t!==courante); sauve(); $('boite').close(); affiche();
+};
+function remettre(t){t.fin=null;taches=taches.filter(o=>o!==t);taches.push(t);sauve();affiche()}
+$('remet').onclick=()=>{remettre(courante);$('boite').close()};
+$('annule').onclick=()=>{dernier.fin=null;sauve();affiche();$('annule').hidden=true};
+$('vers').onclick=()=>$('titre').scrollIntoView({behavior:'smooth'});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)affiche()});
+affiche();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
