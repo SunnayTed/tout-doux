@@ -14,8 +14,10 @@
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
 body{background:var(--bleu);color:var(--encre);font:17px/1.35 ui-rounded,-apple-system,"Nunito",sans-serif;
  padding:calc(env(safe-area-inset-top) + 20px) 16px calc(env(safe-area-inset-bottom) + 110px);max-width:560px;margin:auto}
-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
-h1{font-size:32px}
+header{display:flex;flex-direction:column;align-items:center;gap:10px;margin-bottom:18px}
+h1{display:flex;align-items:center;justify-content:center;gap:8px;width:100%}h1 img{width:56px;height:56px;border-radius:18px}h1 svg{width:min(230px,64vw)}
+.sauvegarde{display:flex;justify-content:center;gap:10px;margin-top:40px;flex-wrap:wrap}.sauvegarde p{width:100%;text-align:center;font-size:14px;opacity:.7}
+#rappel{display:block;width:100%;background:var(--rose);border-radius:18px;padding:12px;margin-bottom:12px}
 h2{font-size:22px;margin:48px 0 8px;scroll-margin-top:60px}
 h3{font-size:15px;margin:18px 4px 8px;opacity:.75}
 ul{list-style:none;padding:0}
@@ -44,11 +46,13 @@ textarea{width:100%;font:inherit;color:inherit;border:2px solid var(--ciel);bord
 </style>
 </head>
 <body>
-<header><h1>Tout doux</h1><button class="pilule" id="vers">Terminées ↓</button></header>
+<header><h1><img src="icon-180.png" alt=""><svg viewBox="-6 0 398 84" role="img" aria-label="Tout doux" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M8 14H48M28 14V70 M70 40a15 15 0 1 0 .1 0 M106 40V56a13 14 0 0 0 26 0M132 40V70 M164 22V62q1 9 12 7M154 40h22 M218 40a15 15 0 1 0 .1 0M234 12V70 M270 40a15 15 0 1 0 .1 0 M304 40V56a13 14 0 0 0 26 0M330 40V70 M352 40l26 30M378 40l-26 30" stroke="#d9799a" stroke-width="15"/><path d="M8 14H48M28 14V70 M70 40a15 15 0 1 0 .1 0 M106 40V56a13 14 0 0 0 26 0M132 40V70 M164 22V62q1 9 12 7M154 40h22 M218 40a15 15 0 1 0 .1 0M234 12V70 M270 40a15 15 0 1 0 .1 0 M304 40V56a13 14 0 0 0 26 0M330 40V70 M352 40l26 30M378 40l-26 30" stroke="#d9799a" stroke-width="21" stroke-dasharray="0 9"/><path d="M8 14H48M28 14V70 M70 40a15 15 0 1 0 .1 0 M106 40V56a13 14 0 0 0 26 0M132 40V70 M164 22V62q1 9 12 7M154 40h22 M218 40a15 15 0 1 0 .1 0M234 12V70 M270 40a15 15 0 1 0 .1 0 M304 40V56a13 14 0 0 0 26 0M330 40V70 M352 40l26 30M378 40l-26 30" stroke="#fff" stroke-width="15" stroke-dasharray="0 9"/><path d="M8 14H48M28 14V70 M70 40a15 15 0 1 0 .1 0 M106 40V56a13 14 0 0 0 26 0M132 40V70 M164 22V62q1 9 12 7M154 40h22 M218 40a15 15 0 1 0 .1 0M234 12V70 M270 40a15 15 0 1 0 .1 0 M304 40V56a13 14 0 0 0 26 0M330 40V70 M352 40l26 30M378 40l-26 30" stroke="#fff" stroke-width="10"/></svg></h1><button class="pilule" id="vers">Terminées ↓</button></header>
+<button id="rappel" hidden>Pense à sauvegarder tes tâches 🐑</button>
 <ul id="liste"></ul>
 <p class="vide" id="vide">Rien à faire pour l’instant. Touche « + » pour noter une tâche.</p>
 <h2 id="titre">Terminées</h2>
 <div id="histo"></div>
+<div class="sauvegarde"><p id="date"></p><button class="pilule" id="exporte">Sauvegarder</button><button class="pilule" id="importe">Restaurer</button><input type="file" id="fichier" accept=".txt,.json" hidden></div>
 <button id="plus" aria-label="Nouvelle tâche">+</button>
 <button id="annule" hidden>Annuler</button>
 <dialog id="boite">
@@ -88,6 +92,7 @@ function ligne(t){
 }
 
 function affiche(){
+ majSauvegarde();
  const ouvertes=taches.filter(t=>!t.fin);
  $('liste').replaceChildren(...ouvertes.map(ligne)); $('vide').hidden=!!ouvertes.length;
  $('histo').replaceChildren(); let jour, ul;
@@ -130,6 +135,32 @@ function valide(){
  if(courante)courante.texte=texte; else taches.push({id:Date.now().toString(36),texte,cree:Date.now(),fin:null});
  sauve(); $('boite').close(); affiche();
 }
+function majSauvegarde(){
+ const d=Number(localStorage.getItem(CLE+'-sauvegarde'))||0;
+ $('date').textContent=d?'Dernière sauvegarde le '+new Date(d).toLocaleDateString('fr-FR'):'Aucune sauvegarde pour l’instant';
+ const depuis=d||Math.min(Date.now(),...taches.map(t=>t.cree));
+ $('rappel').hidden=Date.now()-depuis<7*864e5;
+}
+async function exporte(){
+ const nom='tout-doux-'+new Date().toLocaleDateString('sv-SE')+'.txt';
+ const f=new File([JSON.stringify(taches)],nom,{type:'text/plain'});
+ try{
+  if(navigator.canShare?.({files:[f]}))await navigator.share({files:[f]});
+  else{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=nom;a.click()}
+  localStorage.setItem(CLE+'-sauvegarde',Date.now());majSauvegarde();
+ }catch(e){if(e.name!=='AbortError')alert('La sauvegarde a échoué.')}
+}
+$('exporte').onclick=$('rappel').onclick=exporte;
+$('importe').onclick=()=>$('fichier').click();
+$('fichier').onchange=async e=>{
+ const f=e.target.files[0];e.target.value='';if(!f)return;
+ try{
+  const lues=JSON.parse(await f.text());
+  if(!Array.isArray(lues)||!lues.every(t=>t&&typeof t.id==='string'&&typeof t.texte==='string'))throw 0;
+  if(!confirm('Remplacer toutes les tâches de l’app par les '+lues.length+' tâches de cette sauvegarde ?'))return;
+  taches=lues;sauve();affiche();
+ }catch(x){alert('Ce fichier n’est pas une sauvegarde Tout doux.')}
+};
 $('plus').onclick=()=>ouvre(null);
 $('ok').onclick=valide;
 $('champ').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();valide()}};
